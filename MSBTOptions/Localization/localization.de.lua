@@ -125,6 +125,7 @@ obj["exclusiveSkills"]			= { label="Nur Fähigkeitsnamen", tooltip="Zeigt nur F�
 ------------------------------
 
 obj = L.DROPDOWNS
+obj["parserMode"]           = { label="Parser-Modus:", tooltip="Legt die Methode zum Abrufen von Kampfdaten fest."}
 obj["profile"]				= { label="Aktuelles Profil:", tooltip="Legt das aktuelle Profil fest."}
 obj["normalFont"]			= { label="Schrift - Normal:", tooltip="Legt die Schriftart für nicht-kritische Treffer."}
 obj["critFont"]				= { label="Schrift - Kritisch:", tooltip="Legt die Schriftart für kritische Treffer."}

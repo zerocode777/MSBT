@@ -126,6 +126,7 @@ obj["exclusiveSkills"]			= { label="아이콘이 없을때 기술 이름만 사�
 ------------------------------
 
 obj = L.DROPDOWNS
+obj["parserMode"]			= { label="파서 모드:", tooltip="전투 데이터를 가져오는 방법을 설정합니다."}
 obj["profile"]				= { label="현재 프로필:", tooltip="현재 프로필을 설정합니다."}
 obj["normalFont"]			= { label="보통 글꼴:", tooltip="치명타가 아닐때 사용할 글꼴을 설정합니다."}
 obj["critFont"]				= { label="치명타 글꼴:", tooltip="치명타에 사용할 글꼴을 설정합니다."}

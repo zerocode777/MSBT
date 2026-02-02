@@ -128,6 +128,7 @@ obj["exclusiveSkills"]			= { label="否则仅显示技能名字", tooltip="如�
 ------------------------------
 
 obj = L.DROPDOWNS
+obj["parserMode"]			= { label="解析器模式：", tooltip="设置获取战斗数据的方法。"}
 obj["profile"]				= { label="当前配置文件：", tooltip="设置当前配置文件"}
 obj["normalFont"]			= { label="普通字体：", tooltip="选择非爆击伤害的字体"}
 obj["critFont"]				= { label="爆击字体：", tooltip="选择爆击伤害的字体"}
