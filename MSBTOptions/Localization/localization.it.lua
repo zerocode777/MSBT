@@ -125,6 +125,7 @@ obj["exclusiveSkills"]			= { label="Nomi Abilita' Esclusive", tooltip="Mostra so
 ------------------------------
 
 obj = L.DROPDOWNS
+obj["parserMode"]			= { label="Modalita' Parser:", tooltip="Imposta il metodo per recuperare i dati di combattimento."}
 obj["profile"]				= { label="Profilo Corrente:", tooltip="Imposta il profilo corrente."}
 obj["normalFont"]			= { label="Carattere Normale:", tooltip="Imposta il carattere usato per i non critici."}
 obj["critFont"]				= { label="Carattere Critici:", tooltip="Imposta il carattere usato per i critici."}
@@ -238,7 +239,7 @@ obj["critFontSize"]			= { label="Dimensione Carattere Critici", tooltip="Imposta
 obj["critFontOpacity"]		= { label="Opacita' Critici", tooltip="Imposta l'opacita' del carattere per i critici."}
 obj["scrollHeight"]			= { label="Altezza Scorrimento", tooltip="L'altezza dell'area di scorrimento."}
 obj["scrollWidth"]			= { label="Larghezza Scorrimento", tooltip="La larghezza dell'area di scorrimento."}
-obj["scrollAnimationSpeed"]	= { label="Velocità Animazione", tooltip="Imposta la velocita' di animazione per l'area di scorrimento."}
+obj["scrollAnimationSpeed"]	= { label="Velocitï¿½ Animazione", tooltip="Imposta la velocita' di animazione per l'area di scorrimento."}
 obj["powerThreshold"]		= { label="Limite Potere", tooltip="Il limite che i guadagni di potere devono superare per essere mostrati."}
 obj["healThreshold"]		= { label="Limite Cure", tooltip="Il limite che le cure devono superare per essere mostrate."}
 obj["damageThreshold"]		= { label="Limite Danno", tooltip="Il limite che il danno deve superare per essere mostrato."}

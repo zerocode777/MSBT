@@ -18,6 +18,7 @@ local MSBTOptMain = MSBTOptions.Main
 local MSBTControls = MSBTOptions.Controls
 local MSBTPopups = MSBTOptions.Popups
 local MSBTProfiles = MikSBT.Profiles
+local MSBTParser = MikSBT.Parser
 local MSBTAnimations = MikSBT.Animations
 local MSBTTriggers = MikSBT.Triggers
 local MSBTCooldowns = MikSBT.Cooldowns
@@ -725,6 +726,8 @@ local function GeneralTab_Populate()
 	controls.enableSoundsCheckbox:SetChecked(not currentProfile.soundsDisabled)
 	controls.textShadowingCheckbox:SetChecked(not currentProfile.textShadowingDisabled)
 	controls.animationSpeedSlider:SetValue(currentProfile.animationSpeed)
+
+	controls.parserModeDropdown:SetSelectedID(currentProfile.parserMode)
 end
 
 
@@ -869,11 +872,32 @@ local function GeneralTab_Create()
 		controls.enableBlizzardHealing = checkbox
 	end
 
+	-- Parser mode dropdown.
+	local currentParserMode
+	local parserModeDropdown = MSBTControls.CreateDropdown(tabFrame)
+	objLocale = L.DROPDOWNS["parserMode"]
+	parserModeDropdown:Configure(180, objLocale.label, objLocale.tooltip)
+	parserModeDropdown:SetPoint("TOPLEFT", controls.enableCheckbox, "BOTTOMLEFT", 0, 0)
+	for name, mode in pairs(MSBTParser.savedVariables.parserModes) do
+		parserModeDropdown:AddItem(name, mode)
+		if mode == MSBTProfiles.currentProfile.parserMode then
+			currentParserMode = mode
+		end
+	end
+	parserModeDropdown:SetSelectedID(currentParserMode)
+	parserModeDropdown:Sort()
+	parserModeDropdown:SetChangeHandler(
+		function (this, id)
+			MSBTParser.SelectParserMode(id)
+		end
+	)
+	controls.parserModeDropdown = parserModeDropdown
+
 	-- Profile dropdown.
 	local dropdown = MSBTControls.CreateDropdown(tabFrame)
 	objLocale = L.DROPDOWNS["profile"]
 	dropdown:Configure(180, objLocale.label, objLocale.tooltip)
-	dropdown:SetPoint("TOPLEFT", controls.enableCheckbox, "BOTTOMLEFT", 0, -30)
+	dropdown:SetPoint("TOPLEFT", controls.enableCheckbox, "BOTTOMLEFT", 0, -45)
 	dropdown:SetChangeHandler(
 		function (this, id)
 			MSBTProfiles.SelectProfile(id)

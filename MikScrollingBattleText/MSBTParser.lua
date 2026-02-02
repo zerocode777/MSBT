@@ -24,7 +24,7 @@ local EraseTable = MikSBT.EraseTable
 local GetSpellInfo = MikSBT.GetSpellInfo
 local GetSpellTexture = MikSBT.GetSpellTexture
 local Print = MikSBT.Print
-
+local MSBTProfiles = MikSBT.Profiles
 
 -------------------------------------------------------------------------------
 -- Constants.
@@ -102,7 +102,12 @@ local classMap = {}
 local classTimes = {}
 local arenaUnits = {}
 local recentCasts = {}
+local savedVariables = { parserModes = { DamageMeters = "DamageMeters", UNIT_COMBAT = "UNIT_COMBAT"} }
+local currentParserMode
 
+local pdFrame = CreateFrame("Frame")
+local pdfs = pdFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+pdfs:Hide()
 
 -------------------------------------------------------------------------------
 -- Utility functions.
@@ -138,12 +143,119 @@ local function FindActiveAuraForTick(unitTarget, action)
 	return nil, nil, nil
 end
 
+local function IsParserSecretMode()
+	return currentParserMode == "DamageMeters"
+end
+
+local function SelectParserMode(mode)
+	if not savedVariables.parserModes[mode] then
+		return
+	end
+
+	currentParserMode = mode
+	module.currentParserMode = mode
+
+	MSBTProfiles.SetOption(nil, "parserMode", mode)
+end
+
+-------------------------------------------------------------------------------
+-- Event parsing (12.0.1 method using DamageMeters).
+-------------------------------------------------------------------------------
+
+local function ProcessDamageMeterUpdate(sessionId)
+	if not C_DamageMeter or currentParserMode ~= "DamageMeters" then
+		return
+	end
+
+	local sessionId = 0
+	local availableSessions = C_DamageMeter.GetAvailableCombatSessions()
+
+	if availableSessions and #availableSessions > 0 then
+		sessionId = availableSessions[#availableSessions].sessionID
+	end
+
+	local damageSession = C_DamageMeter.GetCombatSessionFromID(sessionId, Enum.DamageMeterType.DamageDone)
+	
+	if not damageSession then
+		return
+	end
+	
+	if not damageSession.combatSources then
+		return
+	end
+
+	-- Find player in combat sources
+	local playerSource = nil
+	for i = 1, #damageSession.combatSources do
+		local source = damageSession.combatSources[i]
+		if source.isLocalPlayer or source.sourceGUID == playerGUID then
+			playerSource = source
+			break
+		end
+	end
+
+	if not playerSource then
+		return
+	end
+
+	parserEvent.recipientUnit = "target"
+	parserEvent.recipientGUID = UnitGUID("target") or GUID_NONE
+	parserEvent.recipientName = UnitName("target") or ""
+	parserEvent.recipientFlags = parserEvent.recipientGUID ~= GUID_NONE and OBJECT_NONE or OBJECT_NONE
+	
+	local playerDamageSessionSource = C_DamageMeter.GetCombatSessionSourceFromID(sessionId, Enum.DamageMeterType.DamageDone, playerGUID)
+
+	local damageSpell
+
+	for _, damageSpell in ipairs(playerDamageSessionSource.combatSpells) do
+		local damageSpellId = damageSpell.spellID
+		local damageAmount = damageSpell.totalAmount
+
+		-- Pet detection dark magic
+		pdfs:SetAlpha(0)
+		pdfs:SetText(damageSpell.creatureName)
+
+		local width = pdfs:GetStringWidth()
+		pdfs:SetAlpha(width)
+
+		local alpha = pdfs:GetAlpha()
+		local spellIdTest = C_Spell.GetSpellName(alpha)
+
+		if spellIdTest ~= nil then
+			parserEvent.sourceGUID = UnitGUID("pet")
+			parserEvent.sourceName = UnitName("pet")
+			parserEvent.sourceFlags = FLAGS_MY_GUARDIAN
+			parserEvent.sourceUnit = "pet"
+		else
+			parserEvent.sourceGUID = playerGUID
+			parserEvent.sourceName = playerName
+			parserEvent.sourceFlags = FLAGS_ME
+			parserEvent.sourceUnit = "player"
+		end
+
+		parserEvent.eventType = "damage"
+		parserEvent.amount = damageAmount
+		parserEvent.skillID = damageSpellId
+		parserEvent.skillName = C_Spell.GetSpellName(damageSpellId)
+		parserEvent.skillIcon = C_Spell.GetSpellTexture(damageSpellId)
+		parserEvent.damageType = 1
+
+		SendParserEvent()
+	end
+
+	C_DamageMeter.ResetAllCombatSessions()
+	return
+end
 
 -------------------------------------------------------------------------------
 -- Event parsing (12.0.1 method using UNIT_COMBAT).
 -------------------------------------------------------------------------------
 
 local function ParseUnitCombat(unitTarget, action, descriptor, amount, damageType)
+	if currentParserMode ~= "UNIT_COMBAT" and unitTarget ~= "player" then
+		return
+	end
+
 	if (not amount or amount == 0) and (action ~= "MISS" and action ~= "DODGE" and action ~= "PARRY" and action ~= "BLOCK" and action ~= "RESIST" and action ~= "ABSORB") then 
 		return 
 	end
@@ -151,6 +263,7 @@ local function ParseUnitCombat(unitTarget, action, descriptor, amount, damageTyp
 	local timestamp = GetTime()
 	local correlatedSpell, spellIcon, spellID
 	local isFromAura = false
+
 
 	-- 1. Check recent casts (Direct/Instant spells)
 	for i = #recentCasts, 1, -1 do
@@ -318,7 +431,8 @@ local function OnEvent(this, event, arg1, arg2, ...)
 
 	elseif event == "UNIT_COMBAT" then
 		ParseUnitCombat(arg1, arg2, ...)
-
+	elseif event == "DAMAGE_METER_COMBAT_SESSION_UPDATED" then
+		ProcessDamageMeterUpdate()
 	elseif event == "CHAT_MSG_LOOT" or event == "CHAT_MSG_MONEY" or event == "CHAT_MSG_CURRENCY" then
 		for key in pairs(parserEvent) do parserEvent[key] = nil end
 		parserEvent.eventType = "loot"; parserEvent.recipientUnit = "player"
@@ -371,6 +485,8 @@ local function Enable()
 	-- 12.0.1 FIX: Listen for nameplate events to catch non-targeted damage
 	eventFrame:RegisterEvent("NAME_PLATE_UNIT_ADDED")
 	isUnitMapStale = true; isPetMapStale = true; eventFrame:Show()
+	eventFrame:RegisterEvent("DAMAGE_METER_COMBAT_SESSION_UPDATED")
+	currentParserMode = (MSBTProfiles.currentProfile and MSBTProfiles.currentProfile.parserMode) or "DamageMeters"
 end
 
 local function Disable()
@@ -420,3 +536,7 @@ module.TestFlagsAny					= TestFlagsAny
 module.TestFlagsAll					= TestFlagsAll
 module.Enable						= Enable
 module.Disable						= Disable
+module.savedVariables				= savedVariables
+module.currentParserMode			= currentParserMode
+module.SelectParserMode				= SelectParserMode
+module.IsParserSecretMode			= IsParserSecretMode

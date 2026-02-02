@@ -127,6 +127,7 @@ obj["exclusiveSkills"]			= { label="排除技能名稱", tooltip="僅在沒有�
 ------------------------------
 
 obj = L.DROPDOWNS
+obj["parserMode"]			= { label="解析器模式：", tooltip="設置獲取戰鬥數據的方法。"}
 obj["profile"]				= { label="目前記錄檔：", tooltip="設定目前記錄檔"}
 obj["normalFont"]			= { label="一般傷害字型：", tooltip="選擇非爆擊傷害的字型"}
 obj["critFont"]				= { label="爆擊傷害字型：", tooltip="選擇爆擊傷害的字型"}

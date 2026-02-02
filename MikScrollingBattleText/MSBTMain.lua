@@ -341,82 +341,142 @@ local function FormatEvent(message, amount, damageType, overhealAmount, overkill
 			end
 		end
 
-		message = string_gsub(message, "%%a", formattedAmount .. partialAmount)
-	end
-
-	if powerType and string_find(message, "%p", 1, true) then
-		local powerString = _G[powerTokens[powerType] or "UNKNOWN"]
-		message = string_gsub(message, "%%p", powerString or UNKNOWN)
-	end
-
-	if name and string_find(message, "%n", 1, true) then
-		if hideNames or name == "" then
-			message = string_gsub(message, "%s?%-?%s?%%n", "")
-			checkParens = true
+		if not MSBTParser.IsParserSecretMode() then
+			message = string_gsub(message, "%%a", formattedAmount .. partialAmount)
 		else
-			if string_find(name, "-", 1, true) then
-				name = string_gsub(name, "(.-)%-.*", "%1")
-			end
-			if class and not currentProfile.classColoringDisabled then
-				local classSettings = currentProfile[class]
-				if classSettings and not classSettings.disabled then
-					name = string_format("|cFF%02x%02x%02x%s|r", classSettings.colorR * 255, classSettings.colorG * 255, classSettings.colorB * 255, name)
+			-- Use secret formatter mode
+
+			-- Substitute all %a event codes with the amount.
+			local messageInserts = {}
+			local messageRemoves = {}
+
+			for match in string.gmatch(message, "%%[aesn]") do
+				if match == "%a" then
+					if issecretvalue(formattedAmount) or formattedAmount ~= nil then
+						table.insert(messageInserts, formattedAmount)
+					else
+						table.insert(messageRemoves, match)
+					end
+				elseif match == "%e" then
+					if issecretvalue(effectName) or (effectName ~= nil and effectName ~= "") then
+						table.insert(messageInserts, tostring(effectName))
+					else
+						table.insert(messageRemoves, match)
+					end
+				elseif match == "%s" then
+					if issecretvalue(effectName) or (effectName ~= nil and effectName ~= "") then
+						table.insert(messageInserts, tostring(effectName))
+					else
+						table.insert(messageRemoves, match)
+					end
+				elseif match == "%n" then
+					if issecretvalue(name) or name ~= nil then
+						if hideNames then
+							table.insert(messageRemoves, match)
+						else
+							if not issecretvalue(name) and string_find(name, "-", 1, true) then
+								name = string_gsub(name, "(.-)%-.*", "%1")
+							end
+
+							if class and not currentProfile.classColoringDisabled then
+								local classSettings = currentProfile[class]
+								if classSettings and not classSettings.disabled then
+									name = string_format("|cFF%02x%02x%02x%s|r", classSettings.colorR * 255, classSettings.colorG * 255, classSettings.colorB * 255, name)
+								end
+							end
+
+							table.insert(messageInserts, tostring(name))
+						end
+					else
+						table.insert(messageRemoves, match)
+					end
 				end
 			end
-			message = string_gsub(message, "%%n", name)
+	
+			for _, operatorToRemove in ipairs(messageRemoves) do
+				message = string_gsub(message, "[%(%[%{%<]?%" .. operatorToRemove .. "[%)%]%}%>]?", "")
+			end
+
+			message = string_gsub(message, "%%[aesn]", "%%s")
+			message = string_format(message, unpack(messageInserts))
 		end
-	else
-		message = string_gsub(message, "%%n", "")
-		checkParens = true
 	end
 
-	if effectName and string_find(message, "%e", 1, true) then
-		message = string_gsub(message, "%%e", effectName)
-	end
+	if not MSBTParser.IsParserSecretMode() then
+		if powerType and string_find(message, "%p", 1, true) then
+			local powerString = _G[powerTokens[powerType] or "UNKNOWN"]
+			message = string_gsub(message, "%%p", powerString or UNKNOWN)
+		end
 
-	if effectName and effectName ~= "" then
-		if string_find(message, "%s", 1, true) then
-			if (hideSkills) then
-				message = string_gsub(message, "%s?%-?%s?%%sl?%s?%-?%s?", "")
+		if name and string_find(message, "%n", 1, true) then
+			if hideNames or name == "" then
+				message = string_gsub(message, "%s?%-?%s?%%n", "")
 				checkParens = true
 			else
-				local isChanged
-				local success, sub = pcall(function() return currentProfile.abilitySubstitutions[effectName] end)
-				if success and sub then
-					effectName = sub
-					isChanged = true
+				if string_find(name, "-", 1, true) then
+					name = string_gsub(name, "(.-)%-.*", "%1")
 				end
-
-				if string_find(message, "%sl", 1, true) then
-					message = string_gsub(message, "%%sl", effectName)
+				if class and not currentProfile.classColoringDisabled then
+					local classSettings = currentProfile[class]
+					if classSettings and not classSettings.disabled then
+						name = string_format("|cFF%02x%02x%02x%s|r", classSettings.colorR * 255, classSettings.colorG * 255, classSettings.colorB * 255, name)
+					end
 				end
-				if isEnglish and not isChanged and currentProfile.abbreviateAbilities then
-					effectName = AbbreviateSkillName(effectName)
-				end
-				message = string_gsub(message, "%%s", effectName)
+				message = string_gsub(message, "%%n", name)
 			end
+		else
+			message = string_gsub(message, "%%n", "")
+			checkParens = true
 		end
-	else
-		-- If effect name is missing (Secret), remove the placeholders
-		message = string_gsub(message, "%%s", "")
-		message = string_gsub(message, "%%sl", "")
-		message = string_gsub(message, "%%e", "")
-		checkParens = true
-	end
 
-	if checkParens then
-		message = string_gsub(message, "%(%)", "")
-		message = string_gsub(message, "%[%]", "")
-		message = string_gsub(message, "%{%}", "")
-		message = string_gsub(message, "%<%>", "")
-		-- Aggressive cleanup for " - " leftovers
-		message = string_gsub(message, "%( %- %)", "")
-		message = string_gsub(message, "%(  %)", "")
-		message = string_gsub(message, "^%s+", "")
-	end
+		if effectName and string_find(message, "%e", 1, true) then
+			message = string_gsub(message, "%%e", effectName)
+		end
 
-	if damageType and string_find(message, "%t", 1, true) then
-		message = string_gsub(message, "%%t", damageTypeMap[damageType] or STRING_SCHOOL_UNKNOWN)
+		if effectName and effectName ~= "" then
+			if string_find(message, "%s", 1, true) then
+				if (hideSkills) then
+					message = string_gsub(message, "%s?%-?%s?%%sl?%s?%-?%s?", "")
+					checkParens = true
+				else
+					local isChanged
+					local success, sub = pcall(function() return currentProfile.abilitySubstitutions[effectName] end)
+					if success and sub then
+						effectName = sub
+						isChanged = true
+					end
+
+					if string_find(message, "%sl", 1, true) then
+						message = string_gsub(message, "%%sl", effectName)
+					end
+					if isEnglish and not isChanged and currentProfile.abbreviateAbilities then
+						effectName = AbbreviateSkillName(effectName)
+					end
+					message = string_gsub(message, "%%s", effectName)
+				end
+			end
+		else
+			-- If effect name is missing (Secret), remove the placeholders
+			message = string_gsub(message, "%%s", "")
+			message = string_gsub(message, "%%sl", "")
+			message = string_gsub(message, "%%e", "")
+			checkParens = true
+		end
+
+		if checkParens then
+			message = string_gsub(message, "%(%)", "")
+			message = string_gsub(message, "%[%]", "")
+			message = string_gsub(message, "%{%}", "")
+			message = string_gsub(message, "%<%>", "")
+			-- Aggressive cleanup for " - " leftovers
+			message = string_gsub(message, "%( %- %)", "")
+			message = string_gsub(message, "%(  %)", "")
+			message = string_gsub(message, "^%s+", "")
+		end
+
+		if damageType and string_find(message, "%t", 1, true) then
+			message = string_gsub(message, "%%t", damageTypeMap[damageType] or STRING_SCHOOL_UNKNOWN)
+		end
 	end
 
 	if partialEffects then
@@ -556,37 +616,39 @@ local function MergeEvents(numEvents, currentProfile)
 
 	for i = 1, numEvents do
 		unmergedEvent = unmergedEvents[i]
-		for _, mergedEvent in ipairs(mergedEvents) do
-			if unmergedEvent.eventType == mergedEvent.eventType then
-				if not unmergedEvent.effectName then
-					if unmergedEvent.name == mergedEvent.name and unmergedEvent.name then
+		if not MSBTParser.IsParserSecretMode() then
+			for _, mergedEvent in ipairs(mergedEvents) do
+				if unmergedEvent.eventType == mergedEvent.eventType then
+					if not unmergedEvent.effectName then
+						if unmergedEvent.name == mergedEvent.name and unmergedEvent.name then
+							doMerge = true
+						end
+					elseif unmergedEvent.effectName == mergedEvent.effectName then
+						if unmergedEvent.name ~= mergedEvent.name then
+							mergedEvent.name = L.MSG_MULTIPLE_TARGETS
+						end
+						if unmergedEvent.class ~= mergedEvent.class then
+							mergedEvent.class = nil
+						end
 						doMerge = true
 					end
-				elseif unmergedEvent.effectName == mergedEvent.effectName then
-					if unmergedEvent.name ~= mergedEvent.name then
-						mergedEvent.name = L.MSG_MULTIPLE_TARGETS
-					end
-					if unmergedEvent.class ~= mergedEvent.class then
-						mergedEvent.class = nil
-					end
-					doMerge = true
 				end
-			end
 
-			if doMerge then
-				mergedEvent.partialEffects = nil
-				unmergedEvent.eventMerged = true
-				if unmergedEvent.amount then
-					mergedEvent.amount = (mergedEvent.amount or 0) + unmergedEvent.amount
+				if doMerge then
+					mergedEvent.partialEffects = nil
+					unmergedEvent.eventMerged = true
+					if unmergedEvent.amount then
+						mergedEvent.amount = (mergedEvent.amount or 0) + unmergedEvent.amount
+					end
+					if unmergedEvent.overhealAmount then
+						mergedEvent.overhealAmount = (mergedEvent.overhealAmount or 0) + unmergedEvent.overhealAmount
+					end
+					mergedEvent.numMerged = mergedEvent.numMerged + 1
+					if unmergedEvent.isCrit then
+						mergedEvent.numCrits = mergedEvent.numCrits + 1 else mergedEvent.isCrit = false
+					end
+					break
 				end
-				if unmergedEvent.overhealAmount then
-					mergedEvent.overhealAmount = (mergedEvent.overhealAmount or 0) + unmergedEvent.overhealAmount
-				end
-				mergedEvent.numMerged = mergedEvent.numMerged + 1
-				if unmergedEvent.isCrit then
-					mergedEvent.numCrits = mergedEvent.numCrits + 1 else mergedEvent.isCrit = false
-				end
-				break
 			end
 		end
 
@@ -627,7 +689,7 @@ end
 local function DamageHandler(parserEvent, currentProfile)
 	local eventTypeString, affectedUnitName, affectedUnitClass = GetInOutEventData(parserEvent)
 	if not eventTypeString then return end
-	if parserEvent.amount and parserEvent.amount < currentProfile.damageThreshold then return end
+	if parserEvent.amount and not issecretvalue(parserEvent.amount) and parserEvent.amount < currentProfile.damageThreshold then return end
 	
 	-- [[ 12.0.1 DEDUPLICATION ]]
 	if parserEvent.damageType == DAMAGETYPE_PHYSICAL and parserEvent.recipientUnit == "player" then
@@ -637,7 +699,7 @@ local function DamageHandler(parserEvent, currentProfile)
 	end
 
 	local skillID = parserEvent.skillID
-	if skillID == SPELLID_AUTOSHOT then skillID = nil end
+	if not issecretvalue(skillID) and skillID == SPELLID_AUTOSHOT then skillID = nil end
 	if skillID then eventTypeString = eventTypeString .. "_SPELL" end
 	eventTypeString = eventTypeString .. (parserEvent.isDoT and "_DOT" or parserEvent.isDamageShield and "_DAMAGE_SHIELD" or "_DAMAGE")
 	return eventTypeString, parserEvent.skillName, affectedUnitName, affectedUnitClass, true
@@ -794,7 +856,7 @@ local function ParserEventsHandler(parserEvent)
 		eventTypeString, effectName, affectedUnitName, affectedUnitClass, mergeEligible = handler(parserEvent, currentProfile)
 	end
 	if not eventTypeString then return end
-	if effectName and currentProfile.abilitySuppressions[effectName] then return end
+	if effectName and not issecretvalue(effectName) and currentProfile.abilitySuppressions[effectName] then return end
 
 	local isCrit = parserEvent.isCrit
 	local eventSettings = currentProfile.events[isCrit and eventTypeString .. "_CRIT" or eventTypeString]
@@ -802,7 +864,7 @@ local function ParserEventsHandler(parserEvent)
 
 	local damageType = parserEvent.damageType
 	local skillID = parserEvent.skillID
-	if skillID == SPELLID_AUTOSHOT then skillID = nil; effectName = nil end
+	if not issecretvalue(skillID) and skillID == SPELLID_AUTOSHOT then skillID = nil; effectName = nil end
 	local ignoreDamageColoring
 	if eventType == "damage" and parserEvent.sourceUnit == "player" and damageType == DAMAGETYPE_PHYSICAL and skillID then ignoreDamageColoring = true end
 	if eventType == "miss" and parserEvent.missType == "ABSORB" then damageType = parserEvent.skillSchool or DAMAGETYPE_PHYSICAL end
@@ -824,13 +886,13 @@ local function ParserEventsHandler(parserEvent)
 	if not mergeEligible then
 		local outputMessage = FormatEvent(eventSettings.message, parserEvent.amount, damageType, nil, nil, nil, affectedUnitName, affectedUnitClass, effectName)
 		DisplayEvent(eventSettings, outputMessage, effectTexture)
-	elseif currentProfile.mergeExclusions[effectName] or (not effectName and currentProfile.mergeSwingsDisabled) then
+	elseif not issecretvalue(effectName) and currentProfile.mergeExclusions[effectName] or (not effectName and currentProfile.mergeSwingsDisabled) then
 		local hideSkills = effectTexture and not currentProfile.exclusiveSkillsDisabled or currentProfile.hideSkills
 		local outputMessage = FormatEvent(eventSettings.message, parserEvent.amount, damageType, parserEvent.overhealAmount, parserEvent.overkillAmount, parserEvent.powerType, affectedUnitName, affectedUnitClass, effectName, partialEffects, nil, ignoreDamageColoring, hideSkills, currentProfile.hideNames)
 		DisplayEvent(eventSettings, outputMessage, effectTexture)
 	else
 		local combatEvent = table_remove(combatEventCache) or {}
-		if effectName and offHandTrailer and string_find(effectName, offHandTrailer, 1, true) then
+		if effectName and not issecretvalue(effectName) and offHandTrailer and string_find(effectName, offHandTrailer, 1, true) then
 			effectName = string_gsub(effectName, offHandPattern, "")
 		end
 
@@ -848,7 +910,7 @@ local function ParserEventsHandler(parserEvent)
 		combatEvent.overkillAmount = parserEvent.overkillAmount
 		combatEvent.powerType = parserEvent.powerType
 
-		if effectName then
+		if effectName and not issecretvalue(effectName) then
 			local throttleDuration = currentProfile.throttleList[effectName]
 			if not throttleDuration then
 				if parserEvent.isDoT and currentProfile.dotThrottleDuration > 0 then throttleDuration = currentProfile.dotThrottleDuration
