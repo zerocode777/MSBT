@@ -105,9 +105,9 @@ local recentCasts = {}
 local savedVariables = { parserModes = { DamageMeters = "DamageMeters", UNIT_COMBAT = "UNIT_COMBAT"} }
 local currentParserMode
 
-local pdFrame = CreateFrame("Frame")
-local pdfs = pdFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
-pdfs:Hide()
+local dFrame = CreateFrame("Frame")
+local dfs = dFrame:CreateFontString(nil, "OVERLAY", "GameFontNormal")
+dfs:Hide()
 
 -------------------------------------------------------------------------------
 -- Utility functions.
@@ -156,6 +156,36 @@ local function SelectParserMode(mode)
 	module.currentParserMode = mode
 
 	MSBTProfiles.SetOption(nil, "parserMode", mode)
+end
+
+local function IsPetAttack(creatureName)
+	dfs:SetAlpha(0)
+	dfs:SetText(creatureName)
+
+	local width = dfs:GetStringWidth()
+	dfs:SetAlpha(width)
+	local alpha = dfs:GetAlpha()
+	local spellIdTest = C_Spell.GetSpellName(alpha)
+
+	return spellIdTest ~= nil
+end
+
+local function IsAutoAttack(spellId)
+	local isAutoAttack = C_Spell.IsAutoAttackSpell(spellId)
+	dfs:SetWidth(23)
+	dfs:SetText(tostring(isAutoAttack))
+	local spellIdAaTest = C_Spell.GetSpellName(dfs:GetNumLines())
+
+	return spellIdAaTest ~= nil
+end
+
+local function IsRangedAutoAttackSpell(spellId)
+	local isAutoAttack = C_Spell.IsRangedAutoAttackSpell(spellId)
+	dfs:SetWidth(23)
+	dfs:SetText(tostring(isAutoAttack))
+	local spellIdAaTest = C_Spell.GetSpellName(dfs:GetNumLines())
+
+	return spellIdAaTest ~= nil
 end
 
 -------------------------------------------------------------------------------
@@ -211,17 +241,7 @@ local function ProcessDamageMeterUpdate(sessionId)
 		local damageSpellId = damageSpell.spellID
 		local damageAmount = damageSpell.totalAmount
 
-		-- Pet detection dark magic
-		pdfs:SetAlpha(0)
-		pdfs:SetText(damageSpell.creatureName)
-
-		local width = pdfs:GetStringWidth()
-		pdfs:SetAlpha(width)
-
-		local alpha = pdfs:GetAlpha()
-		local spellIdTest = C_Spell.GetSpellName(alpha)
-
-		if spellIdTest ~= nil then
+		if IsPetAttack(damageSpell.creatureName) then
 			parserEvent.sourceGUID = UnitGUID("pet")
 			parserEvent.sourceName = UnitName("pet")
 			parserEvent.sourceFlags = FLAGS_MY_GUARDIAN
@@ -233,11 +253,19 @@ local function ProcessDamageMeterUpdate(sessionId)
 			parserEvent.sourceUnit = "player"
 		end
 
+		if IsAutoAttack(damageSpellId) or IsRangedAutoAttackSpell(damageSpellId) then
+			parserEvent.skillID = nil
+			parserEvent.skillName = nil
+			parserEvent.skillIcon = nil
+		else
+			parserEvent.skillID = damageSpellId
+			parserEvent.skillName = C_Spell.GetSpellName(damageSpellId)
+			parserEvent.skillIcon = C_Spell.GetSpellTexture(damageSpellId)
+		end
+
 		parserEvent.eventType = "damage"
 		parserEvent.amount = damageAmount
-		parserEvent.skillID = damageSpellId
-		parserEvent.skillName = C_Spell.GetSpellName(damageSpellId)
-		parserEvent.skillIcon = C_Spell.GetSpellTexture(damageSpellId)
+
 		parserEvent.damageType = 1
 
 		SendParserEvent()
