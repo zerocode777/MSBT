@@ -3360,11 +3360,37 @@ local function DisableBlizzardCombatText()
 	SetCVar("enableFloatingCombatText", 0)
 	if not IsClassic then
 		SetCVar("floatingCombatTextCombatHealing", 0)
+		SetCVar("floatingCombatTextCombatHealing_v2", 0)
 	end
 	SetCVar("floatingCombatTextCombatDamage", 0)
+	SetCVar("floatingCombatTextCombatDamage_v2", 0)
 	SetCVar("floatingCombatTextSpellMechanics", 0)  -- 12.0.1: Disable spell mechanics (buffs, absorbs)
 	SHOW_COMBAT_TEXT = "0"
 	if (CombatText_UpdateDisplayedMessages) then CombatText_UpdateDisplayedMessages() end
+end
+
+
+-- ****************************************************************************
+-- Apply Blizzard floating combat text settings from the current profile.
+-- Called on login to restore user's saved preferences.
+-- ****************************************************************************
+local function ApplyBlizzardFCTSettings()
+	-- Apply Blizzard damage setting from profile (using disable flag)
+	-- WoW 12.0+ uses _v2 suffix for floating combat text CVars
+	if currentProfile.disableBlizzardDamage then
+		SetCVar("floatingCombatTextCombatDamage_v2", 0)
+	else
+		SetCVar("floatingCombatTextCombatDamage_v2", 1)
+	end
+	
+	-- Apply Blizzard healing setting from profile (retail only)
+	if not IsClassic then
+		if currentProfile.disableBlizzardHealing then
+			SetCVar("floatingCombatTextCombatHealing_v2", 0)
+		else
+			SetCVar("floatingCombatTextCombatHealing_v2", 1)
+		end
+	end
 end
 
 
@@ -3785,6 +3811,9 @@ local function OnEvent(this, event, arg1)
 			if (MikSBT.Main and MikSBT.Main.Show12_0_1Notice) then
 				MikSBT.Main.Show12_0_1Notice()
 			end
+		else
+			-- Not first load - apply saved Blizzard FCT settings from profile
+			ApplyBlizzardFCTSettings()
 		end
 
 		-- Support CUSTOM_CLASS_COLORS.

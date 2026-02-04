@@ -706,21 +706,11 @@ local function GeneralTab_Populate()
 	local controls = tabFrames.general.controls
 
 	controls.enableCheckbox:SetChecked(not MSBTProfiles.IsModDisabled())
-	if GetCVar("floatingCombatTextCombatDamage") == "0" then
-		controls.enableBlizzardDamage:SetChecked(false)
-		currentProfile.enableBlizzardDamage = false
-	else
-		controls.enableBlizzardDamage:SetChecked(true)
-		currentProfile.enableBlizzardDamage = true
-	end
+	-- Read from saved profile using disable flags (true = disabled, nil = enabled/default)
+	-- This ensures settings persist across tab switches and reloads
+	controls.enableBlizzardDamage:SetChecked(not currentProfile.disableBlizzardDamage)
 	if not IsClassic then
-		if GetCVar("floatingCombatTextCombatHealing") == "0" then
-			controls.enableBlizzardHealing:SetChecked(false)
-			currentProfile.enableBlizzardHealing = false
-		else
-			controls.enableBlizzardHealing:SetChecked(true)
-			currentProfile.enableBlizzardHealing = true
-		end
+		controls.enableBlizzardHealing:SetChecked(not currentProfile.disableBlizzardHealing)
 	end
 	controls.stickyCritsCheckbox:SetChecked(not currentProfile.stickyCritsDisabled)
 	controls.enableSoundsCheckbox:SetChecked(not currentProfile.soundsDisabled)
@@ -840,11 +830,14 @@ local function GeneralTab_Create()
 			if InCombatLockdown() then
 				return
 			end
-			MSBTProfiles.SetOption(nil, "enableBlizzardDamage", not isChecked)
+			-- Save as disable flag: true when unchecked (disabled), nil when checked (enabled)
+			-- This ensures the value is properly saved by the differential profile system
+			MSBTProfiles.SetOption(nil, "disableBlizzardDamage", not isChecked or nil)
+			-- WoW 12.0+ uses _v2 suffix for floating combat text CVars
 			if isChecked then
-				SetCVar("floatingCombatTextCombatDamage", 1)
+				SetCVar("floatingCombatTextCombatDamage_v2", 1)
 			else
-				SetCVar("floatingCombatTextCombatDamage", 0)
+				SetCVar("floatingCombatTextCombatDamage_v2", 0)
 			end
 		end
 	)
@@ -861,11 +854,14 @@ local function GeneralTab_Create()
 				if InCombatLockdown() then
 					return
 				end
-				MSBTProfiles.SetOption(nil, "enableBlizzardHealing", not isChecked)
+				-- Save as disable flag: true when unchecked (disabled), nil when checked (enabled)
+				-- This ensures the value is properly saved by the differential profile system
+				MSBTProfiles.SetOption(nil, "disableBlizzardHealing", not isChecked or nil)
+				-- WoW 12.0+ uses _v2 suffix for floating combat text CVars
 				if isChecked then
-					SetCVar("floatingCombatTextCombatHealing", 1)
+					SetCVar("floatingCombatTextCombatHealing_v2", 1)
 				else
-					SetCVar("floatingCombatTextCombatHealing", 0)
+					SetCVar("floatingCombatTextCombatHealing_v2", 0)
 				end
 			end
 		)
